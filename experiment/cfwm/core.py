@@ -142,8 +142,15 @@ def cd_indep(pairs: Pairs, probes=("lda", "logit"), seed: int = 0,
             for b in range(n_boot):
                 pick = rng.integers(0, len(clusters), len(clusters))
                 rows = np.concatenate([idx_by_cluster[p] for p in pick])
-                diffs[b] = (auc(s(pairs.d_pos_c[rows]), s(pairs.d_neg_c[rows]))
-                            - auc(s(pairs.d_pos_n[rows]), s(pairs.d_neg_n[rows])))
+                if mode == "rff":
+                    wb, rff_b = fit_rff_direction(
+                        pairs.d_pos_c[rows], pairs.d_neg_c[rows], seed=seed + b)
+                    sb = lambda d, wb=wb, rff_b=rff_b: score_rff(d, wb, rff_b)
+                else:
+                    wb = fit_direction(pairs.d_pos_c[rows], pairs.d_neg_c[rows], mode=mode)
+                    sb = lambda d, wb=wb: score_linear(d, wb)
+                diffs[b] = (auc(sb(pairs.d_pos_c[rows]), sb(pairs.d_neg_c[rows]))
+                            - auc(sb(pairs.d_pos_n[rows]), sb(pairs.d_neg_n[rows])))
             ci = [float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))]
 
         out[mode] = {"auc_c": float(auc_c), "auc_n": float(auc_n),

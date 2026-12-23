@@ -10,7 +10,7 @@ This release contains the controlled 16×16 visual task, the three input-interfa
 |---|---|
 | `experiment/testbed.py` | Controlled 2-D point-mass visual task, data collection, PCA encoder, and MLP dynamics training |
 | `experiment/cfwm/` | Formal metric implementations: episode splitting, matched pairs, causal/nuisance differences, CD (independent and pooled), and Kendall τ / pairwise accuracy |
-| `experiment/final_run.py` | Runs the full 27-model experiment and writes `runs/full.json` (single-process CPU, about 26 s) |
+| `experiment/final_run.py` | Runs the full 27-model experiment and writes `runs/full.json` (single-process CPU, about 75 s) |
 | `experiment/runs/full.json` | Source of truth: per-run rows, training curves, and rollout errors |
 | `experiment/runs/cd_results.csv`, `cd_results.json`, `REPORT.md` | Derived files regenerated from `full.json` by `sync_artifacts.py` |
 | `experiment/sync_artifacts.py` | Rebuilds the derived files from `full.json` |
@@ -26,7 +26,7 @@ This release contains the controlled 16×16 visual task, the three input-interfa
 
 ```bash
 cd experiment
-python final_run.py          # reproduces runs/full.json, ~26 s on a single CPU core
+python final_run.py          # reproduces runs/full.json, ~75 s on a single CPU core
 python sync_artifacts.py     # rebuilds cd_results.csv / cd_results.json / REPORT.md
 python verify_full.py        # re-runs and reports max absolute difference per section
 ```

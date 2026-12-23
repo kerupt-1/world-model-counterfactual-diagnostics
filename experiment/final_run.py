@@ -42,9 +42,9 @@ def collect_seq(env, n_ep, horizon, seed=0):
     return eps
 
 
-def make_xy(eps, enc, variant, k):
-    """(model input, next latent) and (latent, k-step return) pairs."""
-    X, Y, H, Rt = [], [], [], []
+def make_xy(eps, enc, variant):
+    """Return (model input, next latent) pairs from factual episodes."""
+    X, Y = [], []
     for O, A, R, D in eps:
         Hs = enc(O)
         for t in range(len(A)):
@@ -55,10 +55,7 @@ def make_xy(eps, enc, variant, k):
                 oh[A[t]] = 1.0
                 x = np.concatenate([Hs[t], oh])
             X.append(x); Y.append(Hs[t + 1])
-            if t + k <= len(R):
-                H.append(Hs[t]); Rt.append(float(R[t:t + k].sum()))
-    return (np.asarray(X, float), np.asarray(Y, float),
-            np.asarray(H, float), np.asarray(Rt, float))
+    return (np.asarray(X, float), np.asarray(Y, float))
 
 
 def goal_value_probe(eps, enc, alpha=1e-1):
@@ -84,13 +81,13 @@ def predict(w, H):
 
 
 # ------------------------------------------------------------------ CRA
-def cra_for(port, env, states, lat, V, m=4, k=4, H=20, cont_seed=0):
-    """Rank m candidate actions by the value of the state each one reaches.
+def cra_for(port, env, states, lat, V, m=5, k=4):
+    """Rank m candidate actions by negative goal distance after k steps.
 
-    env side : restore, execute a for k steps, then continue with a fixed
-               (seeded) continuation policy for H steps and sum the rewards.
-    model side: V(h_k^a), the readout trained on factual returns.
-    Both sides therefore estimate the same quantity.
+    env side: restore, execute a for k steps, read info['d'], score -d.
+    model side: V(h_k^a), where V is a ridge readout trained on -distance at
+    factual states. Both sides therefore evaluate the same k-step goal-progress
+    quantity (not cumulative reward).
     """
     acts = list(port.action_ids)[:m]
     hk = {a: final(port.rollout(lat, a, k)) for a in acts}
@@ -116,7 +113,7 @@ def cra_for(port, env, states, lat, V, m=4, k=4, H=20, cont_seed=0):
     return float(np.mean(taus)), float(np.mean(accs)), float(np.mean(ties)), len(taus)
 
 
-def main(seeds=3, n_ep_train=40, n_ep_test=12, horizon=120):
+def main(seeds=3, n_ep_train=40, n_ep_test=12, horizon=40):
     t0 = time.time()
     env = tb.VisualPointMass(size=16, seed=0)
     eps_tr = collect_seq(env, n_ep_train, horizon, seed=11)
@@ -128,7 +125,7 @@ def main(seeds=3, n_ep_train=40, n_ep_test=12, horizon=120):
     rows, curves, roll = [], [], []
     for variant in ("aware", "agnostic", "noisy"):
         for seed in range(seeds):
-            X, Y, _, _ = make_xy(eps_tr, enc, variant, 4)
+            X, Y = make_xy(eps_tr, enc, variant)
             snaps, loss_curve = tb.train(enc, *[None] * 3, variant, seed) if False else (None, None)
             # train with loss recording
             Hs_next = Y
@@ -179,7 +176,7 @@ def main(seeds=3, n_ep_train=40, n_ep_test=12, horizon=120):
 
             for ep, params in snaps.items():
                 port = tb.TestbedPort(enc, params, variant)
-                Xte, Yte, _, _ = make_xy(eps_te, enc, variant, 4)
+                Xte, Yte = make_xy(eps_te, enc, variant)
                 epred = float(np.mean((tb.fwd(params, Xte) - Yte) ** 2))
 
                 pool = build_pool(env, port, 120, seed=100 + seed)
@@ -193,7 +190,7 @@ def main(seeds=3, n_ep_train=40, n_ep_test=12, horizon=120):
                     V = goal_value_probe(eps_tr, enc)
                     states = pool.states[:40]
                     lat = pool.latents[:40]
-                    cra[kk] = cra_for(port, env, states, lat, V, m=4, k=kk)
+                    cra[kk] = cra_for(port, env, states, lat, V, m=5, k=kk)
 
                 # rollout error vs horizon
                 rr = []
@@ -202,8 +199,8 @@ def main(seeds=3, n_ep_train=40, n_ep_test=12, horizon=120):
                     n = 0
                     for O, A, R, D in eps_te[:6]:
                         Hs = enc(O)
-                        h = Hs[0:1].copy()
                         for t in range(min(len(A) - kk, 30)):
+                            h = Hs[t:t + 1].copy()
                             hh = h.copy()
                             for j in range(kk):
                                 hh = port.step(hh, [A[t + j]])

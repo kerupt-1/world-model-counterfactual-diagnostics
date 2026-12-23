@@ -11,8 +11,8 @@ import final_run as fr
 import testbed as tb
 
 env = tb.VisualPointMass(size=16, seed=0)
-eps_tr = fr.collect_seq(env, 40, 120, seed=11)
-eps_te = fr.collect_seq(tb.VisualPointMass(size=16, seed=7), 12, 120, seed=77)
+eps_tr = fr.collect_seq(env, 40, 40, seed=11)
+eps_te = fr.collect_seq(tb.VisualPointMass(size=16, seed=7), 12, 40, seed=77)
 
 tr = sum(len(e[1]) for e in eps_tr)
 te = sum(len(e[1]) for e in eps_te)

@@ -95,10 +95,15 @@ def fit_rff_direction(pos, neg, n_features=256, bandwidth=None, seed=0):
     pos = np.asarray(pos, float)
     neg = np.asarray(neg, float)
     if bandwidth is None:
-        # median heuristic on a subsample
-        n = min(400, len(pos) + len(neg))
-        sub = np.vstack([pos, neg])[:n]
-        d2 = np.sum((sub[: n // 2, None, :] - sub[None, : n // 2, :]) ** 2, axis=-1)
+        # median heuristic on a stratified random subsample (not a class-biased prefix)
+        rng = np.random.default_rng(seed)
+        n_pos = min(len(pos), 200)
+        n_neg = min(len(neg), 200)
+        sub = np.vstack([
+            pos[rng.choice(len(pos), n_pos, replace=False)],
+            neg[rng.choice(len(neg), n_neg, replace=False)],
+        ])
+        d2 = np.sum((sub[:, None, :] - sub[None, :, :]) ** 2, axis=-1)
         med = np.median(d2[d2 > 0]) if np.any(d2 > 0) else 1.0
         bandwidth = 1.0 / np.sqrt(med + 1e-12)
     rff = RFF(pos.shape[1], n_features, bandwidth, seed)
